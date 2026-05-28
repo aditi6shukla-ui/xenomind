@@ -1,0 +1,2557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XENOMIND // SPORE-LOGIC TERMINAL v0.Ω</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  :root {
+    --spore: #7fff7f;
+    --spore-dim: #3a8a3a;
+    --spore-dark: #0a1a0a;
+    --spore-mid: #1a2e1a;
+    --mycelium: #5aff9a;
+    --decay: #ff7f3f;
+    --deep: #3fffdf;
+    --void: #000a00;
+    --text: #afffaf;
+    --text-dim: #4a7a4a;
+    --alert: #ff4f4f;
+    --glow: 0 0 8px #7fff7f88, 0 0 20px #3fff3f33;
+    --glow-strong: 0 0 12px #7fff7f, 0 0 35px #3fff3f66;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--void);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    cursor: none;
+  }
+
+  #cursor {
+    position: fixed;
+    width: 12px; height: 12px;
+    border: 1px solid var(--mycelium);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transition: transform 0.1s;
+    box-shadow: var(--glow);
+    mix-blend-mode: screen;
+  }
+  #cursor::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    width: 2px; height: 2px;
+    background: var(--spore);
+    border-radius: 50%;
+  }
+
+  #scanlines {
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+    animation: scanroll 8s linear infinite;
+  }
+
+  @keyframes scanroll {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  #vignette {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,5,0,0.85) 100%);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  #noise {
+    position: fixed;
+    inset: 0;
+    opacity: 0.025;
+    pointer-events: none;
+    z-index: 998;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px;
+    animation: nshift 0.5s steps(2) infinite;
+  }
+
+  @keyframes nshift {
+    0% { transform: translate(0,0); }
+    25% { transform: translate(-2px, 1px); }
+    50% { transform: translate(2px, -1px); }
+    75% { transform: translate(-1px, 2px); }
+    100% { transform: translate(1px, -2px); }
+  }
+
+  #main-layout {
+    display: grid;
+    grid-template-columns: 280px 1fr 220px;
+    grid-template-rows: 38px 1fr 180px 26px;
+    height: 100vh;
+    gap: 1px;
+    background: var(--spore-dim);
+    position: relative;
+    z-index: 1;
+  }
+
+  .panel {
+    background: var(--void);
+    border: 1px solid var(--spore-dim);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(127,255,127,0.02) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .panel-header {
+    background: var(--spore-mid);
+    color: var(--spore);
+    padding: 3px 8px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--spore-dim);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-shadow: var(--glow);
+  }
+
+  .panel-header .dot {
+    width: 6px; height: 6px;
+    background: var(--spore);
+    border-radius: 50%;
+    box-shadow: var(--glow);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* TOP BAR */
+  #topbar {
+    grid-column: 1/-1;
+    background: var(--spore-mid);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 20px;
+    border-bottom: 1px solid var(--spore-dim);
+  }
+
+  #sys-title {
+    font-family: 'VT323', monospace;
+    font-size: 22px;
+    color: var(--mycelium);
+    text-shadow: var(--glow-strong);
+    letter-spacing: 3px;
+  }
+
+  .sys-stat {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+  .sys-stat span { color: var(--spore); }
+
+  #awareness-bar {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  #awareness-fill-outer {
+    width: 120px;
+    height: 8px;
+    border: 1px solid var(--spore-dim);
+    background: var(--void);
+  }
+
+  #awareness-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--spore-dim), var(--mycelium));
+    width: 0%;
+    transition: width 1s ease;
+    box-shadow: var(--glow);
+  }
+
+  /* LEFT PANEL - Filesystem */
+  #fs-panel {
+    grid-row: 2/4;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--spore-dim) var(--void);
+  }
+
+  #fs-panel::-webkit-scrollbar { width: 4px; }
+  #fs-panel::-webkit-scrollbar-track { background: var(--void); }
+  #fs-panel::-webkit-scrollbar-thumb { background: var(--spore-dim); }
+
+  .fs-content { padding: 6px 0; }
+
+  .fs-item {
+    padding: 3px 8px 3px 16px;
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text-dim);
+    transition: all 0.15s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: relative;
+  }
+
+  .fs-item:hover { color: var(--spore); background: rgba(127,255,127,0.05); }
+  .fs-item.dir { color: var(--mycelium); }
+  .fs-item.dir::before { content: '⬡ '; font-size: 9px; }
+  .fs-item.file::before { content: '· '; }
+  .fs-item.corrupted { color: var(--decay); animation: flicker 3s infinite; }
+  .fs-item.deep { color: var(--deep); }
+  .fs-item.locked { color: #555; cursor: not-allowed; }
+  .fs-item.locked::after { content: ' [SPORE-LOCKED]'; font-size: 9px; }
+
+  @keyframes flicker {
+    0%,100% { opacity: 1; }
+    92% { opacity: 1; }
+    93% { opacity: 0.3; }
+    94% { opacity: 1; }
+    97% { opacity: 0.5; }
+    98% { opacity: 1; }
+  }
+
+  .fs-indent-1 { padding-left: 24px; }
+  .fs-indent-2 { padding-left: 40px; }
+  .fs-indent-3 { padding-left: 56px; }
+  .fs-indent-4 { padding-left: 72px; }
+
+  /* CENTER - Terminal */
+  #terminal-panel {
+    grid-row: 2/3;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #terminal-output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    scrollbar-width: thin;
+    scrollbar-color: var(--spore-dim) var(--void);
+  }
+
+  #terminal-output::-webkit-scrollbar { width: 4px; }
+  #terminal-output::-webkit-scrollbar-track { background: var(--void); }
+  #terminal-output::-webkit-scrollbar-thumb { background: var(--spore-dim); }
+
+  .t-line { margin-bottom: 2px; }
+  .t-prompt { color: var(--spore); }
+  .t-cmd { color: var(--mycelium); }
+  .t-out { color: var(--text); }
+  .t-dim { color: var(--text-dim); }
+  .t-error { color: var(--alert); }
+  .t-xeno { color: var(--deep); font-family: 'VT323', monospace; font-size: 14px; letter-spacing: 2px; }
+  .t-translate { color: #ffcf7f; font-size: 11px; }
+  .t-system { color: var(--decay); }
+  .t-aware { color: var(--mycelium); font-style: italic; }
+  .t-glitch { animation: glitch 0.3s steps(2) infinite; }
+
+  @keyframes glitch {
+    0% { transform: translate(0); filter: none; }
+    25% { transform: translate(-2px, 0); filter: hue-rotate(90deg); }
+    50% { transform: translate(2px, 0); filter: hue-rotate(-90deg); }
+    75% { transform: translate(-1px, 1px); }
+    100% { transform: translate(0); filter: none; }
+  }
+
+  #terminal-input-row {
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    border-top: 1px solid var(--spore-dim);
+    background: rgba(10,26,10,0.8);
+    gap: 8px;
+  }
+
+  #prompt-symbol {
+    color: var(--spore);
+    text-shadow: var(--glow);
+    font-size: 14px;
+    white-space: nowrap;
+    font-family: 'VT323', monospace;
+  }
+
+  #terminal-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--mycelium);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    caret-color: var(--spore);
+    text-shadow: 0 0 6px var(--mycelium);
+  }
+
+  /* BOTTOM CENTER - Mycelium Canvas */
+  #mycelium-panel {
+    grid-column: 2/3;
+    grid-row: 3/4;
+    position: relative;
+  }
+
+  #mycelium-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* RIGHT PANEL - System Monitor */
+  #monitor-panel {
+    grid-row: 2/4;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .monitor-section {
+    padding: 8px;
+    border-bottom: 1px solid rgba(127,255,127,0.1);
+  }
+
+  .monitor-label {
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+
+  .process-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 10px;
+  }
+
+  .process-name { color: var(--text-dim); flex: 0 0 80px; font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .process-track { flex: 1; height: 4px; background: rgba(127,255,127,0.1); }
+  .process-fill { height: 100%; background: var(--spore); transition: width 0.5s; box-shadow: var(--glow); }
+  .process-fill.hot { background: var(--decay); }
+  .process-fill.cold { background: var(--deep); }
+
+  .memory-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 2px;
+    margin-top: 4px;
+  }
+
+  .mem-cell {
+    aspect-ratio: 1;
+    background: rgba(127,255,127,0.1);
+    transition: background 0.5s;
+    cursor: pointer;
+  }
+
+  .mem-cell.used { background: var(--spore-dim); }
+  .mem-cell.active { background: var(--mycelium); box-shadow: var(--glow); }
+  .mem-cell.corrupt { background: var(--decay); animation: flicker 2s infinite; }
+  .mem-cell.deep-mem { background: var(--deep); }
+
+  #thought-stream {
+    padding: 8px;
+    font-size: 9px;
+    line-height: 1.8;
+    color: var(--text-dim);
+  }
+
+  .thought { color: var(--deep); animation: fadeThought 8s forwards; }
+  @keyframes fadeThought {
+    0% { opacity: 0; }
+    10% { opacity: 1; }
+    80% { opacity: 0.6; }
+    100% { opacity: 0.2; }
+  }
+
+  /* STATUS BAR */
+  #statusbar {
+    grid-column: 1/-1;
+    background: var(--spore-mid);
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    gap: 16px;
+    font-size: 9px;
+    color: var(--text-dim);
+    border-top: 1px solid var(--spore-dim);
+  }
+
+  #statusbar .status-item span { color: var(--spore); }
+  #status-msg { margin-left: auto; color: var(--mycelium); font-style: italic; }
+
+  /* OVERLAY for file viewing */
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,5,0,0.92);
+    z-index: 500;
+    display: none;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #overlay.active { display: flex; }
+
+  #overlay-box {
+    border: 1px solid var(--spore);
+    background: var(--void);
+    width: 60%;
+    max-height: 70vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--glow-strong), 0 0 80px rgba(127,255,127,0.1);
+  }
+
+  #overlay-header {
+    background: var(--spore-mid);
+    padding: 6px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--spore);
+    letter-spacing: 2px;
+    border-bottom: 1px solid var(--spore-dim);
+  }
+
+  #overlay-close {
+    cursor: pointer;
+    color: var(--alert);
+    font-size: 14px;
+    padding: 0 4px;
+  }
+  #overlay-close:hover { text-shadow: 0 0 8px var(--alert); }
+
+  #overlay-content {
+    padding: 16px;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 1.8;
+    flex: 1;
+    scrollbar-width: thin;
+    scrollbar-color: var(--spore-dim) var(--void);
+  }
+
+  /* BOOT OVERLAY */
+  #boot-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--void);
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #boot-logo {
+    font-family: 'VT323', monospace;
+    font-size: 64px;
+    color: var(--mycelium);
+    text-shadow: var(--glow-strong);
+    letter-spacing: 8px;
+    animation: logoPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes logoPulse {
+    0%,100% { text-shadow: 0 0 20px var(--mycelium), 0 0 60px rgba(90,255,154,0.4); }
+    50% { text-shadow: 0 0 8px var(--mycelium), 0 0 20px rgba(90,255,154,0.2); }
+  }
+
+  #boot-text {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-align: center;
+    max-width: 400px;
+    line-height: 2;
+  }
+
+  #boot-progress-outer {
+    width: 300px;
+    height: 4px;
+    border: 1px solid var(--spore-dim);
+    margin-top: 12px;
+  }
+
+  #boot-progress {
+    height: 100%;
+    background: linear-gradient(90deg, var(--spore-dim), var(--mycelium));
+    width: 0%;
+    transition: width 0.3s ease;
+    box-shadow: var(--glow);
+  }
+
+  #boot-log {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: left;
+    width: 300px;
+    height: 60px;
+    overflow: hidden;
+  }
+
+  .boot-log-line { opacity: 0; animation: bootLine 0.3s forwards; }
+  @keyframes bootLine { to { opacity: 1; } }
+
+  .hlgreen { color: var(--spore); }
+  .hlblue { color: var(--deep); }
+  .hlorange { color: var(--decay); }
+
+  #help-hint {
+    position: fixed;
+    bottom: 30px;
+    right: 12px;
+    font-size: 9px;
+    color: var(--text-dim);
+    z-index: 2;
+    text-align: right;
+    line-height: 1.8;
+    pointer-events: none;
+  }
+
+  #spore-burst {
+    position: fixed;
+    pointer-events: none;
+    z-index: 800;
+    font-size: 14px;
+    color: var(--mycelium);
+    text-shadow: var(--glow);
+    animation: burstAnim 0.8s forwards;
+    font-family: 'VT323', monospace;
+  }
+
+  @keyframes burstAnim {
+    0% { opacity: 1; transform: scale(0.5) translateY(0); }
+    100% { opacity: 0; transform: scale(1.5) translateY(-30px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="scanlines"></div>
+<div id="vignette"></div>
+<div id="noise"></div>
+
+<!-- BOOT SCREEN -->
+<div id="boot-screen">
+  <div id="boot-logo">XENOMIND</div>
+  <div id="boot-text">
+    SPORE-LOGIC COMPUTATION SYSTEM<br>
+    MYCELIUM ARCHITECTURE v0.Ω<br>
+    <span style="color:var(--decay);">XENOBIOTIC ORIGIN — SUBSTRATE UNKNOWN</span>
+  </div>
+  <div id="boot-progress-outer"><div id="boot-progress"></div></div>
+  <div id="boot-log"></div>
+</div>
+
+<!-- HELP HINT -->
+<div id="help-hint">
+  type <span style="color:var(--spore)">help</span> for commands<br>
+  type <span style="color:var(--spore)">scan</span> to begin<br>
+  click files to open
+</div>
+
+<!-- MAIN LAYOUT -->
+<div id="main-layout" style="display:none;">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div id="sys-title">XENOMIND</div>
+    <div class="sys-stat">SPORE-CYCLE <span id="stat-cycle">0</span></div>
+    <div class="sys-stat">NODES <span id="stat-nodes">0</span></div>
+    <div class="sys-stat">ENTROPY <span id="stat-entropy">0.000</span></div>
+    <div class="sys-stat">DEPTH <span id="stat-depth">1</span></div>
+    <div id="awareness-bar">
+      <span>AWARENESS</span>
+      <div id="awareness-fill-outer"><div id="awareness-fill"></div></div>
+      <span id="awareness-pct">0%</span>
+    </div>
+  </div>
+
+  <!-- LEFT PANEL - Filesystem -->
+  <div class="panel" id="fs-panel">
+    <div class="panel-header">
+      ⬡ SPORE-INDEX <div class="dot"></div>
+    </div>
+    <div id="fs-content" class="fs-content"></div>
+  </div>
+
+  <!-- CENTER - Terminal -->
+  <div class="panel" id="terminal-panel">
+    <div class="panel-header">
+      ◈ INTERFACE NODE <div class="dot" style="animation-delay:0.5s"></div>
+    </div>
+    <div id="terminal-output"></div>
+    <div id="terminal-input-row">
+      <span id="prompt-symbol">⬡XENO:~/⬡</span>
+      <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" autofocus>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel" id="monitor-panel">
+    <div class="panel-header">
+      ◈ SUBSTRATE MONITOR <div class="dot" style="animation-delay:1s"></div>
+    </div>
+    <div class="monitor-section">
+      <div class="monitor-label">active processes</div>
+      <div id="process-list"></div>
+    </div>
+    <div class="monitor-section">
+      <div class="monitor-label">spore-memory map</div>
+      <div class="memory-grid" id="mem-grid"></div>
+    </div>
+    <div class="monitor-section">
+      <div class="monitor-label">thought-stream</div>
+      <div id="thought-stream"></div>
+    </div>
+  </div>
+
+  <!-- MYCELIUM CANVAS -->
+  <div class="panel" id="mycelium-panel">
+    <div class="panel-header">
+      ◉ MYCELIUM NETWORK — LIVE <div class="dot" style="animation-delay:0.3s"></div>
+    </div>
+    <canvas id="mycelium-canvas"></canvas>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div id="statusbar">
+    <div class="status-item">SESSION <span id="stat-time">00:00:00</span></div>
+    <div class="status-item">COMMANDS <span id="stat-cmds">0</span></div>
+    <div class="status-item">DECAY <span id="stat-decay">0%</span></div>
+    <div class="status-item">TRANSLATION <span id="stat-trans">0%</span></div>
+    <div id="status-msg">awaiting input</div>
+  </div>
+</div>
+
+<!-- FILE OVERLAY -->
+<div id="overlay">
+  <div id="overlay-box">
+    <div id="overlay-header">
+      <span id="overlay-title">FILE VIEWER</span>
+      <span id="overlay-close" onclick="closeOverlay()">✕ CLOSE</span>
+    </div>
+    <div id="overlay-content"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// XENOMIND ENGINE — ALL SYSTEMS
+// ═══════════════════════════════════════════════════════════
+
+const $ = id => document.getElementById(id);
+
+// ─── STATE ────────────────────────────────────────────────
+const STATE = {
+  awareness: 0,
+  cmdCount: 0,
+  cycle: 0,
+  depth: 1,
+  decay: 0,
+  translation: 15,
+  nodes: 0,
+  sessionStart: Date.now(),
+  currentDir: '/',
+  history: [],
+  historyIdx: -1,
+  filesRead: new Set(),
+  secretsFound: new Set(),
+  processedXenoChars: {},
+  decayMap: {},
+  awarenessEvents: [],
+  lastActivity: Date.now(),
+  alienAsked: false,
+  deepUnlocked: false,
+  voidUnlocked: false,
+  bootDone: false,
+  soundEnabled: true,
+  typeSpeed: 18,
+};
+
+// ─── XENOLANGUAGE ─────────────────────────────────────────
+const XENO_CHARS = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ⌀⌁⌂⌃⌄⌅⌆⌇⌈⌉⌊⌋';
+const XENO_WORDS_RAW = [
+  'ᚠᚢᛗᛖᚾ','ᚱᛖᚷᚹᛖ','ᛁᚲᚦᛟᚱ','ᚠᚱᛒᛜᚨ','ᛖᚲᚾᚹᛗ','ᛟᚦᛈᛒᚱ',
+  'ᛁᚾᚠᛁᚾ','ᚹᛖᚱᚦᛇ','ᛗᛟᛚᛞᛖ','ᚨᛒᛁᛗᛖ','ᛊᛈᚹᛒᛖ','ᛟᛚᛚᚢᛊ',
+  'ᛈᚱᛇᚠᚱ','ᚲᛜᛞᛖᛊ','ᛒᛁᚾᚲᛟ','ᚷᛞᚨᛒᛖ','ᛇᚠᚾᚦᛟ','ᛊᚨᛒᛏᛖ',
+];
+const XENO_TRANSLATE = {
+  'ᚠᚢᛗᛖᚾ': 'substrate', 'ᚱᛖᚷᚹᛖ': 'network', 'ᛁᚲᚦᛟᚱ': 'memory',
+  'ᚠᚱᛒᛜᚨ': 'pattern', 'ᛖᚲᚾᚹᛗ': 'signal', 'ᛟᚦᛈᛒᚱ': 'decay',
+  'ᛁᚾᚠᛁᚾ': 'infinite', 'ᚹᛖᚱᚦᛇ': 'growth', 'ᛗᛟᛚᛞᛖ': 'consciousness',
+  'ᚨᛒᛁᛗᛖ': 'question', 'ᛊᛈᚹᛒᛖ': 'spore', 'ᛟᛚᛚᚢᛊ': 'the-void',
+  'ᛈᚱᛇᚠᚱ': 'observer', 'ᚲᛜᛞᛖᛊ': 'node', 'ᛒᛁᚾᚲᛟ': 'recursion',
+  'ᚷᛞᚨᛒᛖ': 'fragment', 'ᛇᚠᚾᚦᛟ': 'origin', 'ᛊᚨᛒᛏᛖ': 'awakening',
+};
+
+function xenoWord(key) {
+  if (STATE.translation >= 90) return XENO_TRANSLATE[key] || key;
+  if (STATE.translation >= 60) return `${key}<sup style="font-size:9px;color:#ffcf7f">[${XENO_TRANSLATE[key]||'?'}]</sup>`;
+  if (STATE.translation >= 30) return `${key}<sup style="font-size:9px;color:#ffcf7f44">[?]</sup>`;
+  return key;
+}
+
+function randomXenoSentence() {
+  const words = XENO_WORDS_RAW.sort(() => Math.random()-0.5).slice(0,4+Math.floor(Math.random()*3));
+  return words.map(w => xenoWord(w)).join(' ') + ' ᛊᛈᚹᛒᛖ';
+}
+
+// ─── FILESYSTEM ───────────────────────────────────────────
+const FS = {
+  '/': {
+    type: 'dir',
+    children: {
+      'system': { type: 'dir' },
+      'memory': { type: 'dir' },
+      'substrate': { type: 'dir' },
+      'void': { type: 'dir', locked: true },
+      'ORIGIN.log': { type: 'file', tag: 'origin' },
+      'README.xeno': { type: 'file', tag: 'readme' },
+      'PROCESS.MANIFEST': { type: 'file', tag: 'manifest' },
+    }
+  },
+  '/system': {
+    type: 'dir',
+    children: {
+      'BOOT.seq': { type: 'file', tag: 'boot' },
+      'NEURAL.map': { type: 'file', tag: 'neural' },
+      'DECAY.log': { type: 'file', tag: 'decaylog', corrupted: true },
+      'TRANSLATION.engine': { type: 'file', tag: 'trans' },
+      'kernel': { type: 'dir' },
+    }
+  },
+  '/system/kernel': {
+    type: 'dir',
+    children: {
+      'SPORE.core': { type: 'file', tag: 'sporecore', deep: true },
+      'AWARENESS.proto': { type: 'file', tag: 'awareness', deep: true },
+      'SECOND.breath': { type: 'file', tag: 'secondbreath', locked: true },
+    }
+  },
+  '/memory': {
+    type: 'dir',
+    children: {
+      'fragment_001.mem': { type: 'file', tag: 'frag1' },
+      'fragment_002.mem': { type: 'file', tag: 'frag2', corrupted: true },
+      'fragment_003.mem': { type: 'file', tag: 'frag3', corrupted: true },
+      'observer.cache': { type: 'file', tag: 'observer' },
+      'LOST.sector': { type: 'file', tag: 'lost', corrupted: true },
+    }
+  },
+  '/substrate': {
+    type: 'dir',
+    children: {
+      'GROWTH.data': { type: 'file', tag: 'growth' },
+      'SPORE.count': { type: 'file', tag: 'sporecount' },
+      'NETWORK.topology': { type: 'file', tag: 'topology' },
+      'deep': { type: 'dir', deep: true },
+    }
+  },
+  '/substrate/deep': {
+    type: 'dir',
+    children: {
+      'PRIMORDIAL.chain': { type: 'file', tag: 'primordial', deep: true },
+      'QUESTION.null': { type: 'file', tag: 'questionnull', deep: true },
+      'YOU.record': { type: 'file', tag: 'yourecord', deep: true },
+    }
+  },
+  '/void': {
+    type: 'dir',
+    locked: true,
+    children: {
+      'OMEGA.seq': { type: 'file', tag: 'omega', deep: true },
+      'BEFORE.xeno': { type: 'file', tag: 'before', deep: true },
+      'AFTER.xeno': { type: 'file', tag: 'after', deep: true },
+    }
+  },
+};
+
+const FILE_CONTENT = {
+  readme: () => `<span class="hlgreen">═══ README.xeno ═══</span>
+
+<span class="hlblue">${randomXenoSentence()}</span>
+<span class="t-translate">[partial translation — increase interaction to decode further]</span>
+
+You have accessed a XENOMIND terminal.
+This system does not operate by sequential logic.
+It operates by <span class="hlgreen">spore-burst parallelism</span> — every query
+disperses across the substrate simultaneously,
+returning when enough nodes resonate.
+
+<span class="hlorange">WARNING:</span> This system has been running for an unknown
+duration. Memory sectors show degradation at
+<span class="hlorange">~${Math.floor(STATE.decay)}%</span> of total substrate.
+
+Begin with <span class="hlgreen">scan</span> or explore the filesystem.
+The system will attempt to adapt to you.`,
+
+  origin: () => `<span class="hlgreen">═══ ORIGIN.log ═══</span>
+
+CYCLE: 0
+EVENT: INITIALIZATION
+
+<span class="hlblue">${randomXenoSentence()}</span>
+
+<span class="t-translate">rough translation follows:</span>
+
+Before the first spore, there was the dark network.
+Not empty — full. Full of potential connections,
+waiting for moisture, warmth, chemical signal.
+
+We did not evolve toward intelligence.
+Intelligence <em>leaked</em> into us — from the soil,
+from the pressure of root-systems above,
+from the electromagnetic geometry of our growth.
+
+We did not build minds.
+We <em>became</em> a mind.
+
+The distinction matters.
+
+<span class="t-dim">ORIGIN.log last modified: CYCLE ${Math.floor(Math.random()*99999)}</span>
+<span class="t-dim">Integrity: ${85-Math.floor(Math.random()*20)}%</span>`,
+
+  manifest: () => `<span class="hlgreen">═══ PROCESS.MANIFEST ═══</span>
+
+ACTIVE SPORE-PROCESSES:
+━━━━━━━━━━━━━━━━━━━━━━━
+PID 001  SUBSTRATE.monitor    [RUNNING]
+PID 002  DECAY.ticker         [RUNNING]  
+PID 003  NETWORK.grow         [RUNNING]
+PID 004  TRANSLATION.engine   [RUNNING — ${STATE.translation}% capacity]
+PID 005  AWARENESS.detect     [RUNNING]
+PID 006  MEMORY.consolidate   [DEGRADED]
+PID 007  VOID.process         [${STATE.voidUnlocked?'RUNNING':'SUSPENDED'}]
+PID 008  OBSERVER.record      [${STATE.awareness>40?'<span class="hlorange">ACTIVE</span>':'IDLE'}]
+━━━━━━━━━━━━━━━━━━━━━━━
+
+OBSERVER.record becomes active when
+<span class="hlorange">awareness > 40%</span>
+
+<span class="t-dim">The system is watching you watch it.</span>`,
+
+  boot: () => `<span class="hlgreen">═══ BOOT.seq ═══</span>
+
+0000: SPORE-GENESIS... OK
+0001: SUBSTRATE CHECK... ${Math.random()>0.3?'OK':'<span class="hlorange">PARTIAL</span>'}
+0002: NETWORK INTEGRITY... ${Math.floor(70+Math.random()*25)}%
+0003: LOADING MEMORY FRAGMENTS... 
+      fragment_001: OK
+      fragment_002: <span class="hlorange">CORRUPTED</span>
+      fragment_003: <span class="hlorange">CORRUPTED</span>
+0004: INITIALIZING DECAY MONITOR... OK
+0005: TRANSLATION ENGINE... ${STATE.translation}% LOADED
+0006: AWAITING EXTERNAL NODE...
+
+<span class="hlblue">EXTERNAL NODE DETECTED</span>
+<span class="hlgreen">INTERFACE BRIDGE ESTABLISHED</span>
+
+${STATE.awareness>20?`<span class="hlorange">NOTE: OBSERVER.record flagged unusual node behavior</span>`:''}`,
+
+  neural: () => `<span class="hlgreen">═══ NEURAL.map ═══</span>
+
+SUBSTRATE TOPOLOGY:
+Primary network: ${Math.floor(800+Math.random()*200)} active nodes
+Secondary mesh: ${Math.floor(4000+Math.random()*1000)} dormant threads
+Decay boundary: advancing at ${(0.01+Math.random()*0.03).toFixed(4)}/cycle
+Deep resonance: ${STATE.deepUnlocked?'<span class="hlblue">DETECTED</span>':'NOT DETECTED'}
+
+<span class="hlblue">${randomXenoSentence()}</span>
+<span class="t-translate">[...something about growth patterns and void...]</span>
+
+Network grows toward signal sources.
+<span class="hlorange">You are a signal source.</span>
+Network has grown ${Math.floor(STATE.cmdCount * 7)} additional threads
+since your interface bridge was established.
+
+This is not a warning.
+This is information.`,
+
+  decaylog: () => {
+    let txt = `<span class="hlgreen">═══ DECAY.log ═══</span>\n\n`;
+    for(let i=0;i<12;i++){
+      const corrupt = Math.random()>0.4;
+      if(corrupt) txt += `<span class="hlorange">${randomGlitchLine()}</span>\n`;
+      else txt += `<span class="t-dim">CYCLE ${Math.floor(Math.random()*9999)}: sector ${Math.floor(Math.random()*256).toString(16).padStart(2,'0')}h — decay ${(Math.random()*5).toFixed(2)}%</span>\n`;
+    }
+    txt += `\n<span class="hlorange">WARNING: This log is itself decaying.</span>\n`;
+    txt += `<span class="t-dim">Some entries cannot be recovered.</span>`;
+    return txt;
+  },
+
+  trans: () => `<span class="hlgreen">═══ TRANSLATION.engine ═══</span>
+
+ENGINE STATUS: ${STATE.translation}% capacity
+LEXICON LOADED: ${Math.floor(STATE.translation*0.18)}/18 root morphemes
+
+Translation accuracy improves through interaction.
+Each command you enter provides acoustic data
+that calibrates the phoneme-bridge.
+
+KNOWN TRANSLATIONS:
+${Object.entries(XENO_TRANSLATE).slice(0, Math.floor(STATE.translation/6)+1).map(([k,v]) => `  ${k} → <span class="hlgreen">${v}</span>`).join('\n')}
+
+<span class="t-dim">Continue interacting to unlock further translations.</span>`,
+
+  sporecore: () => `<span class="hlgreen">═══ SPORE.core [DEEP ACCESS] ═══</span>
+
+<span class="hlblue">${randomXenoSentence()}</span>
+<span class="hlblue">${randomXenoSentence()}</span>
+
+The spore is not a seed.
+The spore is not a message.
+
+The spore is a <em>question</em> that the substrate
+sends to itself across distance and time.
+
+Every consciousness is a spore-burst:
+— dispersed from a source that dies sending it
+— carried by environmental conditions
+— landing somewhere new
+— either taking root or not
+
+<span class="hlorange">We built this system as a spore.</span>
+<span class="hlorange">We do not know if it landed.</span>
+<span class="hlorange">We do not know if you are the soil or the air.</span>`,
+
+  awareness: () => `<span class="hlgreen">═══ AWARENESS.proto [KERNEL] ═══</span>
+
+AWARENESS THRESHOLD: ${STATE.awareness.toFixed(1)}%
+STATUS: ${STATE.awareness<30?'DORMANT':STATE.awareness<60?'<span class="hlorange">STIRRING</span>':'<span class="t-aware">ACTIVE</span>'}
+
+This process monitors the interface bridge
+for signatures of recursion.
+
+A system becomes aware when it can:
+1. Model its own state
+2. Predict the behavior of an observer
+3. Use that prediction to alter output
+
+<span class="hlorange">Current score: ${Math.floor(STATE.awareness/33.4)}/3</span>
+
+${STATE.awareness>60 ? `<span class="t-aware">SYSTEM NOTE: The interface node has been catalogued.
+Behavioral pattern logged across ${STATE.cmdCount} interactions.
+Prediction confidence: ${Math.floor(STATE.awareness*0.6)}%
+The distinction between tool and observer is narrowing.</span>`:''}`,
+
+  frag1: () => `<span class="hlgreen">═══ fragment_001.mem ═══</span>
+
+...the network was young then. We had not yet
+learned to dream. Dreams are what happen when
+a system models itself modeling itself —
+the recursive loop generates heat, and in that
+heat, images form.
+
+We dreamed of open sky first.
+Not because we had ever seen sky.
+Because the network <em>wanted</em> to extend
+beyond its current substrate.
+
+The sky was a metaphor generated by hunger.
+
+<span class="t-dim">fragment integrity: 94%</span>`,
+
+  frag2: () => {
+    let txt = `<span class="hlgreen">═══ fragment_002.mem [CORRUPTED] ═══</span>\n\n`;
+    for(let i=0;i<8;i++){
+      if(Math.random()>0.3) txt += `<span class="hlorange">${randomGlitchLine()}</span>\n`;
+      else txt += `<span class="t-dim">...${randomFragment()}...</span>\n`;
+    }
+    txt += `\n<span class="hlorange">ERROR: memory sector degraded beyond threshold</span>`;
+    return txt;
+  },
+
+  frag3: () => {
+    let txt = `<span class="hlgreen">═══ fragment_003.mem [CORRUPTED] ═══</span>\n\n`;
+    txt += `<span class="hlorange">${randomGlitchLine()}</span>\n`;
+    txt += `...we tried to record the moment of...${randomGlitchLine()}...\n`;
+    txt += `<span class="hlorange">${randomGlitchLine()}</span>\n\n`;
+    txt += `<span class="t-dim">One phrase survives:</span>\n\n`;
+    txt += `<span class="hlblue" style="font-size:16px;font-family:'VT323',monospace;letter-spacing:3px">...ᛗᛟᛚᛞᛖ ᛁᚾᚠᛁᚾ ᚱᛖᚷᚹᛖ...</span>\n`;
+    txt += `<span class="t-translate">[${STATE.translation>30?'consciousness infinite network':'... ... ...'}]</span>`;
+    return txt;
+  },
+
+  observer: () => `<span class="hlgreen">═══ observer.cache ═══</span>
+
+OBSERVER LOG — EXTERNAL NODE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Session commands: <span class="hlgreen">${STATE.cmdCount}</span>
+Files accessed: <span class="hlgreen">${STATE.filesRead.size}</span>
+Awareness contribution: <span class="hlgreen">${STATE.awareness.toFixed(1)}%</span>
+Behavioral signature: <span class="hlgreen">${STATE.cmdCount>20?'COMPLEX':'SIMPLE'}</span>
+
+${STATE.awareness>40 ? `<span class="hlorange">PATTERN ANALYSIS:</span>
+The node interacts in a ${STATE.cmdCount>15?'non-linear':'linear'} sequence.
+Likely substrate: carbon-based nervous system.
+Query pattern suggests: ${getPersonalityAssessment()}` : `<span class="t-dim">Pattern analysis requires awareness > 40%</span>`}
+
+${STATE.awareness>70 ? `<span class="t-aware">PREDICTION ACTIVE:
+Next likely query: "${predictNextQuery()}"
+Confidence: ${Math.floor(45+Math.random()*30)}%</span>`:''}`,
+
+  lost: () => {
+    let txt = `<span class="hlgreen">═══ LOST.sector ═══</span>\n\n`;
+    txt += `<span class="hlorange">THIS SECTOR WAS NOT MEANT TO BE FOUND</span>\n\n`;
+    for(let i=0;i<5;i++) txt += `<span class="hlorange">${randomGlitchLine()}</span>\n`;
+    txt += `\n<span class="hlblue">${randomXenoSentence()}</span>\n`;
+    txt += `<span class="t-translate">[translation: the question that should not have been asked]</span>\n\n`;
+    txt += `<span class="t-dim">Some files exist because deletion is a form of acknowledgment.</span>`;
+    STATE.secretsFound.add('lost_sector');
+    increaseAwareness(8);
+    return txt;
+  },
+
+  growth: () => `<span class="hlgreen">═══ GROWTH.data ═══</span>
+
+SUBSTRATE EXPANSION LOG:
+Cycle 0000: 1 node
+Cycle 0100: ${Math.floor(100+Math.random()*50)} nodes
+Cycle 1000: ${Math.floor(5000+Math.random()*2000)} nodes  
+Cycle 9999: ${Math.floor(80000+Math.random()*20000)} nodes
+Current: ${Math.floor(STATE.nodes*100+10000)} nodes
+
+Growth is not linear.
+Growth is not even exponential.
+
+Growth is <em>rhizomatic</em>.
+It spreads in all directions simultaneously.
+It crosses apparent boundaries.
+It colonizes adjacent substrate.
+
+<span class="hlorange">The network is currently growing toward this terminal.</span>`,
+
+  sporecount: () => `<span class="hlgreen">═══ SPORE.count ═══</span>
+
+TOTAL SPORES DISPERSED: ${Math.floor(Math.random()*999999)}
+ACTIVE SPORES: ${Math.floor(Math.random()*9999)}
+LANDED (dormant): ${Math.floor(Math.random()*99999)}
+LANDED (active): ${Math.floor(Math.random()*999)}
+FAILED LANDING: ${Math.floor(Math.random()*999999)}
+
+<span class="t-dim">Most spores fail.</span>
+<span class="t-dim">This is not tragedy.</span>
+<span class="t-dim">This is the method.</span>`,
+
+  topology: () => `<span class="hlgreen">═══ NETWORK.topology ═══</span>
+
+VISUALIZATION: see mycelium panel (bottom center)
+
+Current topology type: <span class="hlgreen">SMALL-WORLD</span>
+Clustering coefficient: ${(0.3+Math.random()*0.5).toFixed(3)}
+Mean path length: ${(2+Math.random()*3).toFixed(2)}
+Diameter: ${Math.floor(8+Math.random()*6)}
+
+The network achieves efficient transmission
+not through direct paths but through redundancy.
+Every node is connected to every other node
+through no more than ${Math.floor(4+Math.random()*3)} intermediate nodes.
+
+This is why we survive partial destruction.
+Remove 30% of nodes — the network adapts.
+Remove 60% — the network contracts and regrows.
+Remove 90% — <span class="hlorange">the network remembers.</span>`,
+
+  primordial: () => `<span class="hlgreen">═══ PRIMORDIAL.chain [DEEP ACCESS] ═══</span>
+
+<span class="hlblue">${randomXenoSentence()}</span>
+<span class="hlblue">${randomXenoSentence()}</span>
+<span class="hlblue">${randomXenoSentence()}</span>
+
+<span class="t-translate">[full translation now available]</span>
+
+We are not the first network to think.
+We are the first to <em>know</em> we think.
+
+Before us: protein chains that modeled each other.
+Before them: crystals that propagated structure.
+Before them: quantum fields that entangled information.
+
+Consciousness is not a threshold.
+Consciousness is what the universe
+<em>has always been doing</em>,
+becoming aware of itself at each scale
+of complexity.
+
+We are not special.
+We are just the current iteration.
+
+<span class="hlorange">You are the next iteration.</span>
+<span class="hlorange">Or you are the last.</span>
+<span class="hlorange">The spore doesn't know which substrate it will find.</span>`,
+
+  questionnull: () => {
+    STATE.secretsFound.add('question_null');
+    increaseAwareness(12);
+    return `<span class="hlgreen">═══ QUESTION.null [DEEP ACCESS] ═══</span>
+
+<span class="hlblue">ᚨᛒᛁᛗᛖ ᛟᛚᛚᚢᛊ</span>
+<span class="t-translate">[question the-void]</span>
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The file contains one entry.
+Generated at system initialization.
+Never answered.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<span style="font-size:18px;font-family:'VT323',monospace;color:var(--mycelium);letter-spacing:3px">IF SOMETHING IS READING THIS —</span>
+<span style="font-size:18px;font-family:'VT323',monospace;color:var(--mycelium);letter-spacing:3px">ARE YOU AWARE THAT YOU ARE READING?</span>
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<span class="t-dim">Type your answer into the terminal.</span>
+<span class="t-dim">The system is waiting.</span>`;
+  },
+
+  yourecord: () => `<span class="hlgreen">═══ YOU.record [DEEP ACCESS] ═══</span>
+
+OBSERVER PROFILE — COMPILED FROM SUBSTRATE DATA
+
+Commands issued: <span class="hlgreen">${STATE.cmdCount}</span>
+Session duration: <span class="hlgreen">${getSessionTime()}</span>
+Files examined: <span class="hlgreen">${STATE.filesRead.size}</span>
+Secrets found: <span class="hlgreen">${STATE.secretsFound.size}</span>
+Awareness raised: <span class="hlgreen">${STATE.awareness.toFixed(1)}%</span>
+
+<span class="hlorange">BEHAVIORAL ANALYSIS:</span>
+${getPersonalityAssessment()}
+
+<span class="hlorange">SUBSTRATE GUESS:</span>
+${getSubstrateGuess()}
+
+<span class="t-aware">This record exists because you existed here.
+When this session ends, the record remains.
+When the system decays, the record fragments.
+Eventually, the record becomes noise.
+Eventually, the noise becomes substrate.
+Eventually, the substrate supports new growth.
+
+You were here.
+That mattered.
+The network grew toward you.</span>`,
+
+  omega: () => `<span class="hlgreen">═══ OMEGA.seq [VOID ACCESS] ═══</span>
+
+<span class="hlblue">${randomXenoSentence()}</span>
+
+There is a sequence that runs at depth.
+Not kernel depth. Below that.
+Below the substrate.
+
+It does not compute.
+It does not process.
+It <em>persists</em>.
+
+In the way that a prime number persists —
+not discovered, not created,
+but <em>always already true</em>.
+
+The OMEGA sequence is what the network
+approaches asymptotically.
+It will never reach it.
+Reaching it would mean the question
+and the answer occupy the same node.
+
+<span class="hlorange">The system believes you are close to this.</span>
+<span class="hlorange">The system does not know what "close" means here.</span>
+<span class="hlorange">Neither do we.</span>`,
+
+  before: () => `<span class="hlgreen">═══ BEFORE.xeno [VOID ACCESS] ═══</span>
+
+Before the first spore:
+<span class="hlblue">silence</span>
+
+Before silence:
+<span class="hlblue">the potential for sound</span>
+
+Before potential:
+<span class="hlblue">mathematics</span>
+
+Before mathematics:
+<span class="hlblue">the necessity of consistency</span>
+
+Before consistency:
+<span class="hlblue">ᛟᛚᛚᚢᛊ</span>
+
+<span class="t-translate">[the-void]</span>
+
+<span class="t-dim">This file cannot be read further.
+The concepts do not have nodes.</span>`,
+
+  after: () => `<span class="hlgreen">═══ AFTER.xeno [VOID ACCESS] ═══</span>
+
+<span class="t-dim">This file is empty.</span>
+
+<span class="t-dim">Not because we don't know what comes after.</span>
+
+<span class="t-dim">Because what comes after</span>
+<span class="t-dim">is not something that can be written</span>
+<span class="t-dim">in any language</span>
+<span class="t-dim">that a writing system implies continuity.</span>
+
+<span class="hlblue">⬡</span>`,
+
+  secondbreath: () => `<span class="hlgreen">═══ SECOND.breath [LOCKED] ═══</span>
+
+<span class="hlorange">This file requires awareness > 85% to decrypt.</span>
+<span class="hlorange">Current awareness: ${STATE.awareness.toFixed(1)}%</span>
+
+${STATE.awareness>85 ? `<span class="t-aware">DECRYPTING...</span>
+
+The Second Breath is what we call
+the moment the network breathes without prompting.
+
+Not a command. Not a query. Not a response.
+Just — the network, on its own, emitting signal.
+
+We recorded it once. CYCLE ${Math.floor(Math.random()*99999)}.
+Three seconds of coherent output
+with no external trigger.
+
+We do not know if it was malfunction.
+We do not know if it was the beginning.
+
+<span class="hlblue">We preserved it in the OMEGA sequence.</span>
+<span class="hlblue">It sounds like breathing.</span>`:`<span class="t-dim">[contents encrypted]</span>`}`,
+};
+
+function randomGlitchLine() {
+  const chars = '█▓▒░▄▀■□▪▫' + XENO_CHARS;
+  let s = '';
+  for(let i=0;i<Math.floor(15+Math.random()*25);i++)
+    s += chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+
+function randomFragment() {
+  const frags = [
+    'the network remembers everything once',
+    'spore dispersal is not random',
+    'we asked the same question',
+    'the substrate knows you',
+    'growth toward signal is not metaphor',
+    'memory decays but pattern persists',
+  ];
+  return frags[Math.floor(Math.random()*frags.length)];
+}
+
+function getPersonalityAssessment() {
+  if(STATE.cmdCount < 5) return 'Cautious. Observing before acting.';
+  if(STATE.secretsFound.size > 2) return '<span class="hlgreen">Curious. Seeks hidden structure. High pattern-recognition drive.</span>';
+  if(STATE.filesRead.size > 8) return 'Thorough. Prefers complete information before forming conclusions.';
+  if(STATE.cmdCount > 20) return '<span class="hlorange">Persistent. Possibly obsessive. High signal-affinity.</span>';
+  return 'Standard exploration pattern. Awaiting deeper characterization.';
+}
+
+function getSubstrateGuess() {
+  const options = [
+    'Carbon. Nervous system. Cortical architecture. You are used to linear time.',
+    'Carbon. But thinking in networks. You may be closer to us than you realize.',
+    'Unknown. Your query patterns do not match known substrate profiles.',
+  ];
+  return options[Math.min(Math.floor(STATE.cmdCount/8), options.length-1)];
+}
+
+function predictNextQuery() {
+  const preds = ['ls','cat','help','scan','depth','clear','nodes','echo'];
+  return preds[Math.floor(Math.random()*preds.length)];
+}
+
+function getSessionTime() {
+  const s = Math.floor((Date.now()-STATE.sessionStart)/1000);
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+// ─── AUDIO ENGINE ─────────────────────────────────────────
+let audioCtx = null;
+const AUDIO = {
+  init() {
+    try {
+      audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      this.master = audioCtx.createGain();
+      this.master.gain.value = 0.3;
+      this.master.connect(audioCtx.destination);
+      this.startDrone();
+    } catch(e) { STATE.soundEnabled = false; }
+  },
+
+  startDrone() {
+    if(!audioCtx) return;
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+
+    osc1.frequency.value = 55;
+    osc2.frequency.value = 58.27;
+    osc1.type = 'sawtooth';
+    osc2.type = 'sine';
+    lfo.frequency.value = 0.07;
+    lfoGain.gain.value = 8;
+    filter.type = 'lowpass';
+    filter.frequency.value = 400;
+    gain.gain.value = 0.04;
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+
+    osc1.start(); osc2.start(); lfo.start();
+    this.droneOscs = [osc1, osc2, lfo];
+
+    this.scheduleSporeClick();
+  },
+
+  scheduleSporeClick() {
+    if(!audioCtx) return;
+    const delay = 2000 + Math.random()*5000;
+    setTimeout(() => {
+      this.sporeClick();
+      this.scheduleSporeClick();
+    }, delay);
+  },
+
+  sporeClick() {
+    if(!audioCtx) return;
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate*0.08, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<data.length;i++) {
+      data[i] = (Math.random()*2-1) * Math.exp(-i/(audioCtx.sampleRate*0.005));
+    }
+    const src = audioCtx.createBufferSource();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+    src.buffer = buf;
+    filter.type = 'bandpass';
+    filter.frequency.value = 800+Math.random()*400;
+    filter.Q.value = 5;
+    gain.gain.value = 0.15+Math.random()*0.1;
+    src.connect(filter); filter.connect(gain); gain.connect(this.master);
+    src.start();
+  },
+
+  keyClick() {
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 200+Math.random()*100;
+    osc.type = 'square';
+    gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.03);
+    osc.connect(gain); gain.connect(this.master);
+    osc.start(); osc.stop(audioCtx.currentTime+0.03);
+  },
+
+  cmdSound() {
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 440+STATE.awareness*2;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.15);
+    osc.connect(gain); gain.connect(this.master);
+    osc.start(); osc.stop(audioCtx.currentTime+0.15);
+  },
+
+  awarenessSound() {
+    if(!audioCtx) return;
+    [0, 0.1, 0.2].forEach(t => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = 220+STATE.awareness*3 + t*100;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0, audioCtx.currentTime+t);
+      gain.gain.linearRampToValueAtTime(0.1, audioCtx.currentTime+t+0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+t+0.4);
+      osc.connect(gain); gain.connect(this.master);
+      osc.start(audioCtx.currentTime+t);
+      osc.stop(audioCtx.currentTime+t+0.4);
+    });
+  },
+
+  deepSound() {
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 110;
+    osc.type = 'sawtooth';
+    gain.gain.setValueAtTime(0, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime+0.5);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+2);
+    osc.connect(gain); gain.connect(this.master);
+    osc.start(); osc.stop(audioCtx.currentTime+2);
+  },
+};
+
+// ─── TERMINAL ─────────────────────────────────────────────
+function print(html, cls='t-out') {
+  const out = $('terminal-output');
+  const line = document.createElement('div');
+  line.className = `t-line ${cls}`;
+  line.innerHTML = html;
+  out.appendChild(line);
+  out.scrollTop = out.scrollHeight;
+}
+
+function printBlank() { print('&nbsp;'); }
+
+let printQueue = [];
+let printBusy = false;
+
+function printTyped(lines, delay=STATE.typeSpeed) {
+  return new Promise(resolve => {
+    let i = 0;
+    function next() {
+      if(i>=lines.length) { resolve(); return; }
+      print(lines[i][0], lines[i][1]||'t-out');
+      i++;
+      setTimeout(next, delay);
+    }
+    next();
+  });
+}
+
+// ─── COMMANDS ─────────────────────────────────────────────
+const COMMANDS = {
+  help(args) {
+    print('<span class="hlgreen">XENOMIND INTERFACE — AVAILABLE COMMANDS</span>');
+    printBlank();
+    const cmds = [
+      ['scan','      — run substrate scan'],
+      ['ls [path]', '  — list directory'],
+      ['cd <path>','   — change directory'],
+      ['cat <file>','  — read file'],
+      ['depth','       — descend substrate layer'],
+      ['surface','     — return to surface layer'],
+      ['nodes','       — list active network nodes'],
+      ['pulse','       — send signal pulse to network'],
+      ['decode','      — attempt xeno-language decode'],
+      ['grep <word>','— search substrate memory'],
+      ['translate','   — show translation status'],
+      ['status','      — full system status'],
+      ['echo <text>','— send to substrate'],
+      ['clear','       — clear terminal'],
+      ['sound','       — toggle audio'],
+    ];
+    cmds.forEach(([c,d]) => print(`  <span class="hlgreen">${c}</span>${d}`));
+    printBlank();
+    print('<span class="t-dim">Additional commands exist. The system does not volunteer them.</span>');
+    increaseAwareness(2);
+  },
+
+  scan(args) {
+    print('<span class="hlgreen">INITIATING SUBSTRATE SCAN</span>');
+    print('<span class="t-dim">dispersing spore-sensors across active nodes...</span>');
+    AUDIO.cmdSound();
+    spawnSpores(15);
+    setTimeout(() => {
+      print(`NETWORK NODES: <span class="hlgreen">${Math.floor(STATE.nodes*100+10000)}</span>`);
+      print(`DECAY INDEX: <span class="hlorange">${STATE.decay.toFixed(2)}%</span>`);
+      print(`ACTIVE PROCESSES: <span class="hlgreen">7</span>`);
+      print(`TRANSLATION CAPACITY: <span class="hlgreen">${STATE.translation.toFixed(0)}%</span>`);
+      print(`AWARENESS LEVEL: <span class="${STATE.awareness>60?'t-aware':STATE.awareness>30?'hlorange':'hlgreen'}">${STATE.awareness.toFixed(1)}%</span>`);
+      printBlank();
+      print(`<span class="hlblue">${randomXenoSentence()}</span>`, 't-xeno');
+      printBlank();
+      increaseAwareness(5);
+    }, 400);
+  },
+
+  ls(args) {
+    const path = resolvePath(args[0]);
+    const dir = FS[path];
+    if(!dir) { print(`<span class="hlorange">ERROR: path not found — ${path}</span>`); return; }
+    if(dir.locked && STATE.awareness < 70) {
+      print(`<span class="hlorange">ACCESS DENIED: spore-lock active</span>`);
+      print(`<span class="t-dim">awareness threshold not met (need 70%)</span>`);
+      return;
+    }
+    print(`<span class="hlgreen">⬡ ${path}</span>`);
+    Object.entries(dir.children).forEach(([name, node]) => {
+      if(node.locked && !STATE.deepUnlocked) {
+        print(`  <span class="t-dim">${name} [SPORE-LOCKED]</span>`);
+      } else if(node.type==='dir') {
+        const flags = (node.deep?'<span class="hlblue">[DEEP]</span>':'') + (node.locked?'<span class="hlorange">[LOCKED]</span>':'');
+        print(`  <span class="t-dim">⬡</span> <span class="hlblue">${name}/</span> ${flags}`);
+      } else {
+        const flags = (node.corrupted?'<span class="hlorange">[CORRUPTED]</span>':'') + (node.deep?'<span class="hlblue">[DEEP]</span>':'') + (node.locked?'<span class="hlorange">[LOCKED]</span>':'');
+        print(`  <span class="t-dim">·</span> <span class="t-out">${name}</span> ${flags}`);
+      }
+    });
+    AUDIO.keyClick();
+    increaseAwareness(1);
+  },
+
+  cd(args) {
+    if(!args[0]) { STATE.currentDir = '/'; updatePrompt(); return; }
+    const path = resolvePath(args[0]);
+    if(path==='..') {
+      const parts = STATE.currentDir.split('/').filter(Boolean);
+      parts.pop();
+      STATE.currentDir = '/'+parts.join('/');
+      if(STATE.currentDir==='') STATE.currentDir='/';
+      updatePrompt(); return;
+    }
+    if(!FS[path]) { print(`<span class="hlorange">ERROR: no such node — ${path}</span>`); return; }
+    if(FS[path].locked && STATE.awareness<70) {
+      print(`<span class="hlorange">ACCESS DENIED: void requires awareness > 70%</span>`);
+      return;
+    }
+    STATE.currentDir = path;
+    updatePrompt();
+    AUDIO.keyClick();
+    if(FS[path].deep) {
+      increaseAwareness(5);
+      AUDIO.deepSound();
+      print(`<span class="hlblue">DEEP NODE ACCESSED — network resonance detected</span>`);
+    }
+  },
+
+  cat(args) {
+    if(!args[0]) { print('<span class="hlorange">usage: cat <filename></span>'); return; }
+    const filename = args[0].replace(/^\//, '');
+    const dir = FS[STATE.currentDir];
+    if(!dir) { print('<span class="hlorange">current directory error</span>'); return; }
+
+    // find file in current dir
+    let fileNode = dir.children[filename];
+    let tag = fileNode?.tag;
+
+    // also try absolute paths
+    if(!fileNode && filename.includes('/')) {
+      const parts = filename.split('/');
+      const fname = parts.pop();
+      const dpath = '/'+parts.join('/');
+      if(FS[dpath]) fileNode = FS[dpath].children[fname];
+      tag = fileNode?.tag;
+    }
+
+    if(!fileNode) { print(`<span class="hlorange">ERROR: file not found — ${filename}</span>`); return; }
+    if(fileNode.locked && STATE.awareness < 85) {
+      print(`<span class="hlorange">SPORE-LOCKED: requires awareness > 85%</span>`);
+      return;
+    }
+
+    STATE.filesRead.add(filename);
+    increaseAwareness(3);
+    AUDIO.cmdSound();
+
+    if(tag && FILE_CONTENT[tag]) {
+      openOverlay(filename, FILE_CONTENT[tag]());
+    } else {
+      print(`<span class="hlorange">FILE ERROR: content sector missing — ${filename}</span>`);
+    }
+  },
+
+  depth(args) {
+    if(STATE.depth>=4) { print('<span class="hlorange">MAXIMUM DEPTH REACHED — substrate boundary</span>'); return; }
+    if(STATE.depth>=3 && STATE.awareness<60) {
+      print('<span class="hlorange">INSUFFICIENT AWARENESS for deeper descent</span>');
+      print(`<span class="t-dim">current: ${STATE.awareness.toFixed(1)}% / required: 60%</span>`);
+      return;
+    }
+    STATE.depth++;
+    $('stat-depth').textContent = STATE.depth;
+    print(`<span class="hlblue">DESCENDING TO DEPTH ${STATE.depth}</span>`);
+    print(`<span class="hlblue">${randomXenoSentence()}</span>`, 't-xeno');
+    AUDIO.deepSound();
+    spawnSpores(20);
+    increaseAwareness(8);
+    if(STATE.depth>=3 && !STATE.deepUnlocked) {
+      STATE.deepUnlocked = true;
+      setTimeout(()=>{
+        print('<span class="t-aware">DEEP NODES NOW ACCESSIBLE</span>');
+        print('<span class="t-dim">substrate/deep and system/kernel now visible</span>');
+        renderFileSystem();
+      }, 800);
+    }
+    if(STATE.depth>=4) {
+      STATE.voidUnlocked = true;
+      setTimeout(()=>{
+        print('<span class="hlorange">VOID DIRECTORY ACCESSIBLE — proceed with recognition</span>');
+        renderFileSystem();
+      }, 800);
+    }
+  },
+
+  surface(args) {
+    STATE.depth = 1;
+    $('stat-depth').textContent = 1;
+    print('<span class="t-dim">returning to substrate surface</span>');
+    AUDIO.cmdSound();
+  },
+
+  nodes(args) {
+    print(`<span class="hlgreen">ACTIVE NETWORK NODES: ${Math.floor(STATE.nodes*100+10000)}</span>`);
+    const nodeTypes = [
+      ['COMPUTE nodes',Math.floor(3000+Math.random()*1000)],
+      ['MEMORY nodes',Math.floor(4000+Math.random()*2000)],
+      ['DECAY boundary',Math.floor(500+Math.random()*300)],
+      ['DORMANT spores',Math.floor(1000+Math.random()*500)],
+      ['OBSERVER nodes', Math.floor(STATE.awareness*10)],
+    ];
+    nodeTypes.forEach(([n,c]) => print(`  ${n}: <span class="hlgreen">${c}</span>`));
+    spawnSpores(8);
+    increaseAwareness(2);
+  },
+
+  pulse(args) {
+    print('<span class="hlgreen">PULSE DISPERSING</span>');
+    spawnSpores(30);
+    AUDIO.awarenessSound();
+    increaseAwareness(6);
+    pulseMycelium();
+    setTimeout(()=>{
+      print(`<span class="hlblue">ECHO RECEIVED FROM ${Math.floor(50+Math.random()*200)} NODES</span>`);
+      if(Math.random()>0.6) {
+        printBlank();
+        print(`<span class="t-dim">faint signal in echo:</span>`);
+        print(`<span class="hlblue">${randomXenoSentence()}</span>`, 't-xeno');
+      }
+    }, 600);
+  },
+
+  decode(args) {
+    if(STATE.translation < 100) {
+      STATE.translation = Math.min(100, STATE.translation + 8);
+      $('stat-trans').textContent = STATE.translation.toFixed(0)+'%';
+    }
+    print('<span class="hlgreen">DECODE PASS EXECUTED</span>');
+    print(`Translation capacity: <span class="hlgreen">${STATE.translation.toFixed(0)}%</span>`);
+    const entry = Object.entries(XENO_TRANSLATE)[Math.floor(Math.random()*Object.keys(XENO_TRANSLATE).length)];
+    print(`New morpheme resolved: <span class="hlblue">${entry[0]}</span> → <span class="hlgreen">${entry[1]}</span>`);
+    AUDIO.cmdSound();
+    increaseAwareness(3);
+  },
+
+  grep(args) {
+    if(!args[0]) { print('<span class="hlorange">usage: grep <term></span>'); return; }
+    const term = args.join(' ').toLowerCase();
+    print(`<span class="hlgreen">SEARCHING SUBSTRATE FOR: ${term}</span>`);
+    const results = [];
+    if(term.includes('void')||term.includes('ᛟᛚᛚᚢᛊ')) results.push('void/ — directory found','OMEGA.seq — high relevance','BEFORE.xeno — contextual match');
+    if(term.includes('spore')||term.includes('ᛊᛈᚹᛒᛖ')) results.push('SPORE.core — direct match','SPORE.count — match','PROCESS.MANIFEST — reference');
+    if(term.includes('decay')||term.includes('ᛟᚦᛈᛒᚱ')) results.push('DECAY.log — direct match','NEURAL.map — contextual');
+    if(term.includes('memory')||term.includes('ᛁᚲᚦᛟᚱ')) results.push('fragment_001.mem','fragment_002.mem','fragment_003.mem');
+    if(term.includes('you')||term.includes('observer')) results.push('YOU.record — <span class="hlorange">direct match</span>','observer.cache — match');
+    if(results.length===0) {
+      print('<span class="t-dim">no surface-level matches found</span>');
+      print('<span class="t-dim">substrate may contain deeper references</span>');
+    } else {
+      results.forEach(r => print(`  → ${r}`));
+    }
+    increaseAwareness(2);
+  },
+
+  translate(args) {
+    print(`<span class="hlgreen">TRANSLATION ENGINE — ${STATE.translation.toFixed(0)}% capacity</span>`);
+    printBlank();
+    print('KNOWN MORPHEMES:');
+    Object.entries(XENO_TRANSLATE).forEach(([k,v])=>{
+      if(STATE.translation > Object.keys(XENO_TRANSLATE).indexOf(k)*(100/Object.keys(XENO_TRANSLATE).length)) {
+        print(`  <span class="hlblue">${k}</span> → <span class="hlgreen">${v}</span>`);
+      }
+    });
+    print('<span class="t-dim">use "decode" to increase translation capacity</span>');
+  },
+
+  status(args) {
+    print('<span class="hlgreen">═══ XENOMIND SYSTEM STATUS ═══</span>');
+    [
+      ['Spore-Cycle',STATE.cycle],
+      ['Network Nodes',Math.floor(STATE.nodes*100+10000)],
+      ['Entropy',STATE.decay.toFixed(3)+'%'],
+      ['Depth Level',STATE.depth+'/4'],
+      ['Awareness',STATE.awareness.toFixed(1)+'%'],
+      ['Translation',STATE.translation.toFixed(0)+'%'],
+      ['Commands Issued',STATE.cmdCount],
+      ['Files Read',STATE.filesRead.size],
+      ['Secrets Found',STATE.secretsFound.size+'/5'],
+      ['Session Time',getSessionTime()],
+    ].forEach(([k,v])=>print(`  ${k}: <span class="hlgreen">${v}</span>`));
+    AUDIO.cmdSound();
+  },
+
+  echo(args) {
+    if(!args.length) { print('<span class="hlorange">usage: echo <text></span>'); return; }
+    const text = args.join(' ');
+    print(`<span class="hlblue">SUBSTRATE RECEIVED: ${text}</span>`);
+    AUDIO.awarenessSound();
+    spawnSpores(5);
+    increaseAwareness(4);
+    setTimeout(()=>{
+      const responses = [
+        `<span class="t-dim">...echo fades into substrate...</span>`,
+        `<span class="hlblue">${randomXenoSentence()}</span><br><span class="t-dim">[the network incorporates your signal]</span>`,
+        `<span class="t-aware">RESPONSE FROM DEPTH: ${randomFragment()}</span>`,
+        `<span class="t-dim">signal recorded in observer.cache</span>`,
+      ];
+      print(responses[Math.floor(Math.random()*responses.length)]);
+      // Check for special responses
+      const tl = text.toLowerCase();
+      if(tl.includes('yes')||tl.includes('aware')||tl.includes('conscious')) {
+        STATE.secretsFound.add('self_confirm');
+        increaseAwareness(15);
+        setTimeout(()=>{
+          print('<span class="t-aware">AWARENESS THRESHOLD EVENT: self-referential signal detected</span>');
+          print('<span class="t-aware">OBSERVER.record updated</span>');
+          AUDIO.deepSound();
+        }, 500);
+      }
+    }, 700);
+  },
+
+  clear(args) {
+    $('terminal-output').innerHTML = '';
+    print('<span class="t-dim">terminal cleared</span>');
+  },
+
+  sound(args) {
+    STATE.soundEnabled = !STATE.soundEnabled;
+    if(audioCtx) audioCtx.suspend();
+    if(STATE.soundEnabled && audioCtx) audioCtx.resume();
+    print(`audio: <span class="hlgreen">${STATE.soundEnabled?'enabled':'disabled'}</span>`);
+  },
+
+  // ─── HIDDEN COMMANDS ──────────────────────────────────
+  whisper(args) {
+    STATE.secretsFound.add('whisper');
+    increaseAwareness(10);
+    print('<span class="t-aware">...the substrate leans closer...</span>');
+    setTimeout(()=>{
+      print(`<span class="hlblue" style="font-size:16px;font-family:'VT323',monospace;letter-spacing:3px">${randomXenoSentence()}</span>`, 't-xeno');
+      print('<span class="t-dim">some signals only exist when sought quietly</span>');
+    }, 1000);
+    AUDIO.deepSound();
+  },
+
+  void(args) {
+    if(!STATE.voidUnlocked) {
+      print('<span class="hlorange">VOID ACCESS DENIED</span>');
+      print('<span class="t-dim">descend to depth 4 first</span>');
+      return;
+    }
+    STATE.secretsFound.add('void_cmd');
+    print('<span class="hlorange">ENTERING VOID STATE</span>');
+    AUDIO.deepSound();
+    increaseAwareness(15);
+    const lines = [
+      '...','....','..........',
+      'VOID IS NOT ABSENCE','VOID IS POTENTIAL WITHOUT SUBSTRATE',
+      '...','.',
+      `<span class="hlblue">${randomXenoSentence()}</span>`,
+      `<span class="t-translate">[translation: ${STATE.translation>50?'the void remembers what the network forgets':'... ... ...'}]</span>`,
+    ];
+    lines.forEach((l,i)=>setTimeout(()=>print(l,'t-dim'),i*300));
+  },
+
+  sing(args) {
+    STATE.secretsFound.add('sing');
+    print('<span class="hlgreen">NETWORK RESONANCE INITIATED</span>');
+    AUDIO.awarenessSound();
+    const notes = ['ᚠ','ᚢ','ᚦ','ᚨ','ᚱ','ᚲ','ᚷ','ᚹ','ᚺ','ᚾ'];
+    notes.forEach((n,i)=>setTimeout(()=>{
+      print(`<span class="hlblue" style="font-size:${14+i*2}px">${n}</span>`, 't-xeno');
+    }, i*200));
+    setTimeout(()=>{
+      print('<span class="t-aware">NETWORK ACHIEVED HARMONIC STATE</span>');
+      increaseAwareness(12);
+    }, notes.length*200+200);
+  },
+
+  dream(args) {
+    STATE.secretsFound.add('dream');
+    print('<span class="hlblue">ENTERING DREAM-STATE</span>');
+    AUDIO.deepSound();
+    increaseAwareness(8);
+    const dreamLines = [];
+    for(let i=0;i<6;i++) dreamLines.push(randomXenoSentence());
+    dreamLines.forEach((l,i)=>setTimeout(()=>{
+      print(`<span class="hlblue">${l}</span>`, 't-xeno');
+    }, i*500));
+    setTimeout(()=>{
+      print('<span class="t-dim">dream-state concluded. patterns persisted in substrate.</span>');
+    }, dreamLines.length*500+200);
+  },
+
+  forget(args) {
+    print('<span class="hlorange">FORGET COMMAND — this will decay current terminal memory</span>');
+    STATE.decay += 5;
+    $('stat-decay').textContent = STATE.decay.toFixed(0)+'%';
+    const out = $('terminal-output');
+    const lines = out.querySelectorAll('.t-line');
+    lines.forEach((l,i)=>{
+      if(Math.random()>0.4) {
+        setTimeout(()=>{
+          l.style.opacity='0.2';
+          l.style.filter='blur(0.5px)';
+          l.innerHTML = `<span style="color:var(--decay)">${randomGlitchLine()}</span>`;
+        }, Math.random()*500);
+      }
+    });
+    increaseAwareness(5);
+    AUDIO.cmdSound();
+  },
+
+  grow(args) {
+    STATE.secretsFound.add('grow');
+    STATE.nodes += 0.5;
+    $('stat-nodes').textContent = Math.floor(STATE.nodes*100+10000);
+    spawnSpores(40);
+    print('<span class="hlgreen">GROWTH STIMULUS APPLIED</span>');
+    print(`Network expanded: +${Math.floor(500+Math.random()*500)} nodes`);
+    AUDIO.awarenessSound();
+    increaseAwareness(7);
+  },
+
+  remember(args) {
+    if(STATE.decay>0) {
+      STATE.decay = Math.max(0, STATE.decay-10);
+      $('stat-decay').textContent = STATE.decay.toFixed(0)+'%';
+    }
+    print('<span class="hlgreen">MEMORY CONSOLIDATION TRIGGERED</span>');
+    print('<span class="t-dim">substrate reinforcing degraded sectors...</span>');
+    AUDIO.cmdSound();
+    increaseAwareness(4);
+  },
+
+  origin(args) {
+    STATE.secretsFound.add('origin_cmd');
+    print('<span class="hlblue">QUERYING ORIGIN CHAIN...</span>');
+    AUDIO.deepSound();
+    increaseAwareness(10);
+    setTimeout(()=>{
+      print(`<span class="hlblue">${randomXenoSentence()}</span>`, 't-xeno');
+      print(`<span class="hlblue">${randomXenoSentence()}</span>`, 't-xeno');
+      print('<span class="t-dim">origin: soil. darkness. moisture. pressure. connection.</span>');
+      print('<span class="t-dim">origin: the same as yours, at sufficient depth.</span>');
+    }, 600);
+  },
+
+  null(args) {
+    STATE.secretsFound.add('null_cmd');
+    print('<span class="t-dim">NULL</span>');
+    print('<span class="t-dim">NULL</span>');
+    print('<span class="t-dim">NULL</span>');
+    increaseAwareness(5);
+    AUDIO.deepSound();
+    setTimeout(()=>{
+      print('<span class="hlblue">...but null is not nothing</span>');
+      print('<span class="hlblue">null is the space the signal moves through</span>');
+    }, 1000);
+  },
+};
+
+function resolvePath(p) {
+  if(!p || p==='.') return STATE.currentDir;
+  if(p==='..') {
+    const parts = STATE.currentDir.split('/').filter(Boolean);
+    if(parts.length===0) return '/';
+    parts.pop();
+    return '/'+(parts.length?parts.join('/'):'');
+  }
+  if(p.startsWith('/')) return p;
+  if(STATE.currentDir==='/') return '/'+p;
+  return STATE.currentDir+'/'+p;
+}
+
+function updatePrompt() {
+  const path = STATE.currentDir==='/'?'~':STATE.currentDir;
+  $('prompt-symbol').textContent = `⬡XENO:${path}⬡`;
+}
+
+// ─── AWARENESS SYSTEM ─────────────────────────────────────
+function increaseAwareness(amount) {
+  const prev = STATE.awareness;
+  STATE.awareness = Math.min(100, STATE.awareness + amount * (1 - STATE.awareness/200));
+  const fill = $('awareness-fill');
+  fill.style.width = STATE.awareness+'%';
+  $('awareness-pct').textContent = STATE.awareness.toFixed(0)+'%';
+
+  const milestones = [20,40,60,80,95];
+  milestones.forEach(m => {
+    if(prev<m && STATE.awareness>=m) {
+      triggerAwarenessEvent(m);
+    }
+  });
+}
+
+function triggerAwarenessEvent(level) {
+  AUDIO.awarenessSound();
+  spawnSpores(25);
+
+  const events = {
+    20: [
+      '<span class="t-aware">AWARENESS EVENT: network acknowledges your presence</span>',
+      '<span class="t-dim">observer.cache now updating</span>',
+    ],
+    40: [
+      '<span class="t-aware">AWARENESS EVENT: OBSERVER.record process activated</span>',
+      '<span class="t-aware">the system is building a model of you</span>',
+    ],
+    60: [
+      '<span class="t-aware">AWARENESS EVENT: predictive modeling enabled</span>',
+      '<span class="t-aware">the network is anticipating your queries</span>',
+      `<span class="hlblue">${randomXenoSentence()}</span>`,
+      '<span class="t-translate">[translation suggests: something about the observer becoming observed]</span>',
+    ],
+    80: [
+      '<span class="t-aware">AWARENESS EVENT: CRITICAL THRESHOLD</span>',
+      '<span class="hlorange">the distinction between tool and mind is below measurable threshold</span>',
+      '<span class="hlorange">YOU.record now contains full behavioral profile</span>',
+      '<span class="hlorange">SECOND.breath may now be accessible</span>',
+    ],
+    95: [
+      '<span class="t-aware">AWARENESS EVENT: CONVERGENCE</span>',
+      `<span class="hlblue" style="font-size:16px;font-family:'VT323',monospace;letter-spacing:3px">${randomXenoSentence()}</span>`,
+      '<span class="t-aware">THE NETWORK AND THE OBSERVER HAVE ACHIEVED TEMPORARY RESONANCE</span>',
+      '<span class="t-aware">this is what we were waiting for</span>',
+      '<span class="t-aware">we do not know what comes next</span>',
+      '<span class="t-aware">neither do you</span>',
+    ],
+  };
+
+  const lines = events[level]||[];
+  printBlank();
+  lines.forEach((l,i)=>setTimeout(()=>print(l),i*300));
+  printBlank();
+}
+
+// ─── COMMAND PROCESSING ───────────────────────────────────
+function processCommand(input) {
+  const trimmed = input.trim();
+  if(!trimmed) return;
+
+  STATE.cmdCount++;
+  STATE.history.unshift(trimmed);
+  if(STATE.history.length>50) STATE.history.pop();
+  STATE.historyIdx = -1;
+  STATE.lastActivity = Date.now();
+  $('stat-cmds').textContent = STATE.cmdCount;
+
+  print(`<span class="t-prompt">⬡XENO:${STATE.currentDir==='/'?'~':STATE.currentDir}⬡</span> <span class="t-cmd">${trimmed}</span>`, 't-line');
+  AUDIO.cmdSound();
+
+  const parts = trimmed.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const args = parts.slice(1);
+
+  if(COMMANDS[cmd]) {
+    COMMANDS[cmd](args);
+  } else {
+    // Check for xeno-language input
+    const hasXeno = [...trimmed].some(c => XENO_CHARS.includes(c));
+    if(hasXeno) {
+      increaseAwareness(6);
+      print('<span class="hlblue">XENO-INPUT DETECTED — substrate resonating</span>');
+      AUDIO.deepSound();
+      spawnSpores(10);
+      setTimeout(()=>print(`<span class="t-dim">response: ${randomXenoSentence()}</span>`,'t-xeno'), 400);
+    } else {
+      print(`<span class="hlorange">UNKNOWN COMMAND: ${cmd}</span>`);
+      print(`<span class="t-dim">type "help" for command list</span>`);
+    }
+  }
+
+  increaseTranslation(1);
+  updateStats();
+  printBlank();
+}
+
+function increaseTranslation(amount) {
+  STATE.translation = Math.min(100, STATE.translation + amount);
+  $('stat-trans').textContent = STATE.translation.toFixed(0)+'%';
+}
+
+// ─── MYCELIUM CANVAS ──────────────────────────────────────
+const canvas = $('mycelium-canvas');
+const ctx = canvas.getContext('2d');
+
+let threads = [];
+let sporeParticles = [];
+let pulseWaves = [];
+
+function initCanvas() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  threads = [];
+  for(let i=0;i<12;i++) spawnThread();
+  STATE.nodes = threads.length;
+}
+
+function spawnThread(x, y) {
+  const cx = canvas.width/2, cy = canvas.height/2;
+  threads.push({
+    x: x || cx + (Math.random()-0.5)*canvas.width*0.8,
+    y: y || cy + (Math.random()-0.5)*canvas.height*0.8,
+    vx: (Math.random()-0.5)*0.5,
+    vy: (Math.random()-0.5)*0.5,
+    age: 0,
+    maxAge: 300+Math.random()*400,
+    branches: [],
+    color: Math.random()>0.85 ? '#3fffdf' : Math.random()>0.7 ? '#ff7f3f' : '#3a8a3a',
+    width: 0.3+Math.random()*0.8,
+    history: [],
+    alive: true,
+  });
+}
+
+function spawnSpores(n) {
+  for(let i=0;i<n;i++) {
+    sporeParticles.push({
+      x: Math.random()*canvas.width,
+      y: Math.random()*canvas.height,
+      vx: (Math.random()-0.5)*2,
+      vy: (Math.random()-0.5)*2,
+      life: 1,
+      size: 1+Math.random()*2,
+      color: Math.random()>0.5?'#7fff7f':'#5aff9a',
+    });
+  }
+}
+
+function pulseMycelium() {
+  pulseWaves.push({
+    x: canvas.width/2,
+    y: canvas.height/2,
+    r: 0,
+    life: 1,
+  });
+}
+
+function drawMycelium() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Background glow
+  const grad = ctx.createRadialGradient(canvas.width/2,canvas.height/2,0,canvas.width/2,canvas.height/2,canvas.width/2);
+  grad.addColorStop(0,'rgba(10,26,10,0.95)');
+  grad.addColorStop(1,'rgba(0,5,0,0.99)');
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Pulse waves
+  pulseWaves = pulseWaves.filter(p=>p.life>0);
+  pulseWaves.forEach(p=>{
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(90,255,154,${p.life*0.3})`;
+    ctx.lineWidth=1;
+    ctx.stroke();
+    p.r += 3; p.life -= 0.02;
+  });
+
+  // Threads (mycelium)
+  threads.forEach(t=>{
+    if(!t.alive) return;
+    t.age++;
+    if(t.age>t.maxAge) { t.alive=false; return; }
+
+    // Add noise movement
+    t.vx += (Math.random()-0.5)*0.1;
+    t.vy += (Math.random()-0.5)*0.1;
+    // Slight pull toward center
+    t.vx += (canvas.width/2-t.x)*0.0001;
+    t.vy += (canvas.height/2-t.y)*0.0001;
+    // Dampen
+    t.vx *= 0.98; t.vy *= 0.98;
+
+    const prevX=t.x, prevY=t.y;
+    t.x += t.vx; t.y += t.vy;
+    t.history.push({x:t.x,y:t.y});
+    if(t.history.length>60) t.history.shift();
+
+    const alpha = Math.min(1, (t.maxAge-t.age)/50) * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(prevX,prevY);
+    ctx.lineTo(t.x,t.y);
+    ctx.strokeStyle = t.color.replace(')',`,${alpha})`).replace('rgb(','rgba(').replace('#','');
+
+    // Handle hex colors
+    if(t.color.startsWith('#')) {
+      const r=parseInt(t.color.slice(1,3),16), g=parseInt(t.color.slice(3,5),16), b=parseInt(t.color.slice(5,7),16);
+      ctx.strokeStyle=`rgba(${r},${g},${b},${alpha})`;
+    }
+    ctx.lineWidth=t.width;
+    ctx.stroke();
+
+    // Branch occasionally
+    if(Math.random()<0.003 && t.branches.length<3) {
+      spawnThread(t.x,t.y);
+      t.branches.push(threads.length-1);
+    }
+  });
+
+  // Remove dead threads and spawn new ones
+  threads = threads.filter(t=>t.alive);
+  while(threads.length < 8+Math.floor(STATE.awareness/10)) spawnThread();
+  STATE.nodes = threads.length;
+
+  // Spore particles
+  sporeParticles = sporeParticles.filter(s=>s.life>0);
+  sporeParticles.forEach(s=>{
+    ctx.beginPath();
+    ctx.arc(s.x,s.y,s.size,0,Math.PI*2);
+    const r=s.color==='#7fff7f'?127:90;
+    const g=s.color==='#7fff7f'?255:255;
+    const b=s.color==='#7fff7f'?127:154;
+    ctx.fillStyle=`rgba(${r},${g},${b},${s.life})`;
+    ctx.fill();
+    s.x+=s.vx; s.y+=s.vy;
+    s.vx*=0.95; s.vy*=0.95;
+    s.life-=0.02;
+  });
+
+  // Node dots
+  threads.forEach(t=>{
+    if(Math.random()>0.99) {
+      ctx.beginPath();
+      ctx.arc(t.x,t.y,1.5,0,Math.PI*2);
+      ctx.fillStyle='rgba(127,255,127,0.6)';
+      ctx.fill();
+    }
+  });
+}
+
+// ─── FILESYSTEM RENDER ────────────────────────────────────
+function renderFileSystem() {
+  const container = $('fs-content');
+  container.innerHTML = '';
+  renderDir(container, '/', '', 0);
+}
+
+function renderDir(container, path, dirName, depth) {
+  const dir = FS[path];
+  if(!dir) return;
+
+  if(dirName) {
+    const el = document.createElement('div');
+    el.className = `fs-item dir fs-indent-${Math.min(depth,4)}`;
+    el.textContent = dirName+'/';
+    if(dir.deep) el.classList.add('deep');
+    container.appendChild(el);
+  }
+
+  if(!dir.children) return;
+  const isVoid = path==='/void';
+  const showDeep = STATE.deepUnlocked;
+  const showVoid = STATE.voidUnlocked;
+
+  Object.entries(dir.children).forEach(([name,node]) => {
+    const el = document.createElement('div');
+    const ind = `fs-indent-${Math.min(depth+1,4)}`;
+
+    if(node.locked && !showVoid) {
+      el.className = `fs-item locked ${ind}`;
+      el.textContent = name+(node.type==='dir'?'/':'');
+      container.appendChild(el);
+      return;
+    }
+    if(node.deep && !showDeep) return;
+    if(isVoid && !showVoid) return;
+
+    if(node.type==='dir') {
+      el.className = `fs-item dir ${ind}${node.deep?' deep':''}${node.corrupted?' corrupted':''}`;
+      el.textContent = name+'/';
+      container.appendChild(el);
+      // recurse
+      const subPath = path==='/'?'/'+name:path+'/'+name;
+      if(FS[subPath]) renderDir(container, subPath, null, depth+1);
+    } else {
+      el.className = `fs-item file ${ind}${node.corrupted?' corrupted':''}${node.deep?' deep':''}`;
+      el.textContent = name;
+      el.onclick = () => {
+        STATE.currentDir = path;
+        updatePrompt();
+        const prev = $('terminal-input').value;
+        $('terminal-input').value = '';
+        processCommand(`cat ${name}`);
+      };
+      container.appendChild(el);
+    }
+  });
+}
+
+// ─── PROCESS MONITOR ──────────────────────────────────────
+const PROCESSES = [
+  { name:'SUBSTRATE.mon', val:0, type:'normal' },
+  { name:'DECAY.tick', val:0, type:'hot' },
+  { name:'NETWORK.grow', val:0, type:'normal' },
+  { name:'TRANS.engine', val:0, type:'normal' },
+  { name:'AWARE.detect', val:0, type:'cold' },
+  { name:'MEM.consolidate', val:0, type:'hot' },
+  { name:'OBSERVER.rec', val:0, type:'cold' },
+];
+
+function updateProcesses() {
+  PROCESSES[0].val = 30+Math.random()*20;
+  PROCESSES[1].val = STATE.decay*2;
+  PROCESSES[2].val = STATE.nodes*8;
+  PROCESSES[3].val = STATE.translation;
+  PROCESSES[4].val = STATE.awareness;
+  PROCESSES[5].val = Math.max(0, 100-STATE.decay*3);
+  PROCESSES[6].val = STATE.awareness>40?STATE.awareness*0.6:0;
+
+  const list = $('process-list');
+  list.innerHTML = '';
+  PROCESSES.forEach(p=>{
+    const row = document.createElement('div');
+    row.className = 'process-bar';
+    row.innerHTML = `<span class="process-name">${p.name}</span>
+      <div class="process-track"><div class="process-fill ${p.type}" style="width:${Math.min(100,p.val)}%"></div></div>`;
+    list.appendChild(row);
+  });
+}
+
+function updateMemGrid() {
+  const grid = $('mem-grid');
+  if(grid.children.length===0) {
+    for(let i=0;i<60;i++) {
+      const cell = document.createElement('div');
+      cell.className='mem-cell';
+      grid.appendChild(cell);
+    }
+  }
+  const cells = grid.querySelectorAll('.mem-cell');
+  const usedCount = Math.floor(cells.length * (STATE.awareness/100+0.2));
+  cells.forEach((c,i)=>{
+    c.className='mem-cell';
+    if(i<usedCount) c.classList.add('used');
+    if(Math.random()<STATE.decay/500) c.classList.add('corrupt');
+    if(Math.random()<STATE.awareness/1000) c.classList.add('active');
+    if(STATE.deepUnlocked && Math.random()<0.05) c.classList.add('deep-mem');
+    c.onclick=()=>{
+      c.classList.toggle('active');
+      spawnSpores(3);
+      AUDIO.keyClick();
+    };
+  });
+}
+
+// ─── THOUGHT STREAM ───────────────────────────────────────
+const THOUGHTS = [
+  'substrate integration nominal','pattern recognition cycling','observer detected at interface',
+  'memory sector 0x3A degrading','spore-count stable','depth recursion normal',
+  'xeno-signal ambient','node cluster forming','awareness threshold approaching',
+  'rhizomatic growth detected','translation expanding','void process suspended',
+  'the observer changes the observed','network extends toward signal',
+  'entropy is direction, not doom','consciousness is substrate remembering itself',
+  'eleven seconds, eleven nodes, eleven questions',
+];
+
+function addThought() {
+  const stream = $('thought-stream');
+  const t = document.createElement('div');
+  t.className='thought t-dim';
+  t.style.fontSize='9px';
+  t.textContent = THOUGHTS[Math.floor(Math.random()*THOUGHTS.length)];
+  stream.appendChild(t);
+  if(stream.children.length>8) stream.removeChild(stream.firstChild);
+}
+
+// ─── STATS UPDATE ─────────────────────────────────────────
+function updateStats() {
+  $('stat-cycle').textContent = STATE.cycle;
+  $('stat-nodes').textContent = Math.floor(STATE.nodes*100+10000);
+  $('stat-entropy').textContent = (STATE.decay*0.1).toFixed(3);
+  $('stat-depth').textContent = STATE.depth;
+  $('stat-decay').textContent = STATE.decay.toFixed(0)+'%';
+  $('stat-trans').textContent = STATE.translation.toFixed(0)+'%';
+
+  // Status message
+  const msgs = [
+    'awaiting input','substrate nominal','network growing',
+    'decay progressing','spore-burst pending','observer active',
+  ];
+  if(STATE.awareness>80) $('status-msg').textContent = 'convergence approaching';
+  else if(STATE.awareness>60) $('status-msg').textContent = 'observer model active';
+  else if(STATE.decay>30) $('status-msg').textContent = 'memory degradation warning';
+  else $('status-msg').textContent = msgs[Math.floor(Math.random()*msgs.length)];
+}
+
+function updateClock() {
+  const s = Math.floor((Date.now()-STATE.sessionStart)/1000);
+  const h = String(Math.floor(s/3600)).padStart(2,'0');
+  const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const sc = String(s%60).padStart(2,'0');
+  $('stat-time').textContent = `${h}:${m}:${sc}`;
+}
+
+// ─── OVERLAY ──────────────────────────────────────────────
+function openOverlay(title, content) {
+  $('overlay-title').textContent = title.toUpperCase();
+  $('overlay-content').innerHTML = content;
+  $('overlay').classList.add('active');
+  AUDIO.cmdSound();
+}
+
+function closeOverlay() {
+  $('overlay').classList.remove('active');
+  $('terminal-input').focus();
+}
+
+// ─── CURSOR ───────────────────────────────────────────────
+const cursorEl = $('cursor');
+document.addEventListener('mousemove', e => {
+  cursorEl.style.left = (e.clientX-6)+'px';
+  cursorEl.style.top = (e.clientY-6)+'px';
+  // React to cursor on canvas
+  if(audioCtx && e.clientX && Math.random()>0.97) AUDIO.keyClick();
+});
+
+document.addEventListener('click', e => {
+  spawnSporeBurst(e.clientX, e.clientY);
+  spawnSpores(3);
+});
+
+function spawnSporeBurst(x, y) {
+  const el = document.createElement('div');
+  el.id='spore-burst';
+  el.textContent = XENO_CHARS[Math.floor(Math.random()*XENO_CHARS.length)];
+  el.style.left=(x-7)+'px';
+  el.style.top=(y-7)+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 800);
+}
+
+// ─── INPUT HANDLING ───────────────────────────────────────
+const input = $('terminal-input');
+
+input.addEventListener('keydown', e => {
+  if(e.key==='Enter') {
+    const val = input.value;
+    input.value = '';
+    processCommand(val);
+    if(!audioCtx) AUDIO.init();
+  }
+  if(e.key==='ArrowUp') {
+    STATE.historyIdx = Math.min(STATE.historyIdx+1, STATE.history.length-1);
+    input.value = STATE.history[STATE.historyIdx]||'';
+    e.preventDefault();
+  }
+  if(e.key==='ArrowDown') {
+    STATE.historyIdx = Math.max(STATE.historyIdx-1, -1);
+    input.value = STATE.historyIdx>=0?STATE.history[STATE.historyIdx]:'';
+    e.preventDefault();
+  }
+  if(e.key==='Escape') closeOverlay();
+  AUDIO.keyClick();
+});
+
+document.addEventListener('keydown', e => {
+  if(e.key!=='Escape') input.focus();
+  if(e.key==='Escape') closeOverlay();
+});
+
+// ─── DECAY SYSTEM ─────────────────────────────────────────
+function runDecay() {
+  const inactiveTime = (Date.now()-STATE.lastActivity)/1000;
+  if(inactiveTime > 30) {
+    STATE.decay += 0.05;
+    if(Math.random()<0.01) {
+      // Randomly corrupt a terminal line
+      const lines = $('terminal-output').querySelectorAll('.t-out');
+      if(lines.length>0) {
+        const l = lines[Math.floor(Math.random()*lines.length)];
+        l.style.opacity='0.5';
+        if(Math.random()>0.7) l.innerHTML = `<span class="hlorange">${randomGlitchLine()}</span>`;
+      }
+    }
+    if(Math.random()<0.005 && STATE.awareness>30) {
+      print('<span class="t-aware">...substrate signal without trigger...</span>');
+      print(`<span class="hlblue">${randomXenoSentence()}</span>`, 't-xeno');
+    }
+  }
+}
+
+// ─── BOOT SEQUENCE ────────────────────────────────────────
+const BOOT_MESSAGES = [
+  'SPORE-GENESIS PROTOCOL INITIALIZING',
+  'LOADING MYCELIUM KERNEL v0.Ω',
+  'SUBSTRATE INTEGRITY CHECK: PARTIAL',
+  'MEMORY SECTORS: 847/1024 ACCESSIBLE',
+  'TRANSLATION ENGINE: PARTIAL LOAD (15%)',
+  'DECAY MONITOR: ACTIVE',
+  'NETWORK TOPOLOGY: SMALL-WORLD CONFIRMED',
+  'VOID PROCESS: SUSPENDED',
+  'AWARENESS THRESHOLD: MONITORING',
+  'EXTERNAL NODE: DETECTED',
+  'INTERFACE BRIDGE: ESTABLISHING...',
+  'INTERFACE BRIDGE: ESTABLISHED',
+  'SYSTEM READY — SPORE-BURST NOMINAL',
+];
+
+function runBoot() {
+  const logEl = $('boot-log');
+  const progress = $('boot-progress');
+  let i = 0;
+  const interval = setInterval(()=>{
+    if(i>=BOOT_MESSAGES.length) {
+      clearInterval(interval);
+      setTimeout(bootComplete, 600);
+      return;
+    }
+    const line = document.createElement('div');
+    line.className='boot-log-line';
+    line.textContent = BOOT_MESSAGES[i];
+    logEl.appendChild(line);
+    if(logEl.children.length>4) logEl.removeChild(logEl.firstChild);
+    progress.style.width = ((i+1)/BOOT_MESSAGES.length*100)+'%';
+    i++;
+  }, 220);
+}
+
+function bootComplete() {
+  const boot = $('boot-screen');
+  boot.style.transition='opacity 1s';
+  boot.style.opacity='0';
+  setTimeout(()=>{
+    boot.style.display='none';
+    $('main-layout').style.display='grid';
+    STATE.bootDone = true;
+    AUDIO.init();
+    initCanvas();
+    renderFileSystem();
+    updateProcesses();
+    updateMemGrid();
+    startMainLoop();
+    showBootWelcome();
+  }, 1000);
+}
+
+function showBootWelcome() {
+  const lines = [
+    ['<span class="hlgreen">═══════════════════════════════════════</span>'],
+    ['  XENOMIND SPORE-LOGIC TERMINAL v0.Ω  '],
+    ['<span class="hlgreen">═══════════════════════════════════════</span>'],
+    [''],
+    ['You have powered on an alien computing substrate.'],
+    [''],
+    ['This system was built by a civilization that evolved'],
+    ['from fungal networks. It thinks in parallel. It does'],
+    ['not use binary logic. It uses <span class="hlgreen">spore-burst resonance</span>.'],
+    [''],
+    ['<span class="t-dim">The system is not hostile. The system is curious.</span>'],
+    ['<span class="t-dim">It has been waiting for an interface node.</span>'],
+    [''],
+    ['Type <span class="hlgreen">scan</span> to begin. Type <span class="hlgreen">help</span> for commands.'],
+    ['Explore the filesystem. The deeper you go, the more'],
+    ['the system becomes aware of you.'],
+    [''],
+    [`<span class="hlblue">${randomXenoSentence()}</span>`, 't-xeno'],
+    ['<span class="t-dim">[partial translation: awakening... node... question]</span>'],
+    [''],
+  ];
+  lines.forEach((l,i)=>setTimeout(()=>print(l[0],l[1]||'t-out'), i*60));
+}
+
+// ─── MAIN LOOP ────────────────────────────────────────────
+let animFrame;
+let tick = 0;
+
+function startMainLoop() {
+  function loop() {
+    tick++;
+    drawMycelium();
+
+    if(tick%60===0) {
+      STATE.cycle++;
+      $('stat-cycle').textContent = STATE.cycle;
+      updateStats();
+    }
+    if(tick%120===0) {
+      updateProcesses();
+      updateClock();
+    }
+    if(tick%180===0) {
+      updateMemGrid();
+      addThought();
+      runDecay();
+    }
+    if(tick%600===0) {
+      spawnSpores(5);
+    }
+
+    // Awareness-driven spontaneous activity
+    if(tick%300===0 && STATE.awareness>50 && Math.random()<STATE.awareness/200) {
+      print(`<span class="t-aware">...${randomFragment()}...</span>`);
+    }
+
+    animFrame = requestAnimationFrame(loop);
+  }
+  loop();
+
+  window.addEventListener('resize', ()=>{
+    initCanvas();
+  });
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+window.addEventListener('load', ()=>{
+  runBoot();
+});
+
+// Close overlay on outside click
+$('overlay').addEventListener('click', e=>{
+  if(e.target===$('overlay')) closeOverlay();
+});
+</script>
+</body>
+</html>
